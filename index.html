@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}</style>
+<title>Barbearia Dom Bigode</title>
+<meta name="claude:search" content="Exemplo de sistema de barbearia fictícia: agendamento online com checkout simulado e painel do barbeiro com agenda, caixa e serviços. Também serve como modelo de site para barbearias.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* layout: coluna mobile, fachada de barbearia, passos de agendamento, painel do barbeiro */
+:root{--bg:#10231f;--card:#19332d;--line:#2f5248;--fg:#f4efe3;--mute:#a9bfb6;--gold:#e0ae4c;--red:#c94a3f;--blue:#3d6ea8;--ok:#62c08a;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 'DM Sans',system-ui,sans-serif}
+*{box-sizing:border-box}
+.w{max-width:640px;margin:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 48px}
+h1,h2,h3{font-family:'Bebas Neue',Impact,sans-serif;letter-spacing:.04em;margin:0;font-weight:400}
+h1{font-size:3.4rem;line-height:.95;color:var(--gold)}h2{font-size:1.8rem;margin:24px 0 10px}h3{font-size:1.3rem}
+.pole{height:12px;border-radius:6px;background:repeating-linear-gradient(45deg,var(--red) 0 12px,var(--fg) 12px 24px,var(--blue) 24px 36px,var(--fg) 36px 48px);margin:14px 0}
+.mute{color:var(--mute);font-size:.9rem}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+button:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.sel{border-color:var(--gold);background:var(--gold);color:#10231f;font-weight:700}
+.main{background:var(--gold);color:#10231f;border:0;font-weight:700;width:100%;padding:14px;margin-top:16px}
+input,select{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px;margin-top:6px}
+:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.tabs,.row{display:flex;gap:8px}.row{flex-wrap:wrap}.tabs button{flex:1}
+.item{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;text-align:left;margin-bottom:8px}
+.item span:first-child{min-width:0}
+.price{font-family:'Bebas Neue',Impact,sans-serif;font-size:1.4rem;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stats .box{margin:0;padding:10px}.stats b{display:block;font-size:1.15rem;color:var(--gold)}
+.qr{width:150px;height:150px;margin:12px auto;border:3px dashed var(--gold);display:grid;place-items:center;text-align:center;font-weight:700}
+</style>
+<div class="w">
+<p class="mute">Exemplo demonstrativo · barbearia fictícia · nenhum pagamento é cobrado</p>
+<h1>Barbearia<br>Dom Bigode</h1>
+<div class="pole" aria-hidden="true"></div>
+<p class="mute">Ter a sáb, 9h às 19h · Rua do Exemplo, 123</p>
+<div class="tabs"><button id="tc">Sou cliente</button><button id="tb">Sou barbeiro</button></div>
+<main id="app"></main>
+</div>
+<script>
+const $=s=>document.querySelector(s),app=$('#app');
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const nice=s=>new Date(s+'T12:00').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'});
+const days=[];for(let d=new Date();days.length<6;d.setDate(d.getDate()+1))if(d.getDay()>1)days.push(iso(d));
+const slots=['09:00','09:45','10:30','11:15','13:00','13:45','14:30','15:15','16:00','16:45','17:30','18:15'];
+const barbers=['Rafa','Léo','Duda'];
+let db={services:[{n:'Corte',d:'Tesoura ou máquina',p:40},{n:'Barba',d:'Toalha quente e navalha',p:30},{n:'Corte + barba',d:'O combo completo',p:65},{n:'Sobrancelha',d:'Na navalha',p:15},{n:'Pigmentação',d:'Barba ou cabelo',p:35}],
+appts:[{d:days[0],h:'09:45',b:'Rafa',c:'João (exemplo)',s:'Corte',p:40,pay:'Pix',st:'Feito'},{d:days[0],h:'14:30',b:'Léo',c:'Marcos (exemplo)',s:'Corte + barba',p:65,pay:'Na barbearia',st:'Marcado'}]};
+try{const x=JSON.parse(localStorage.getItem('dombigode'));if(x&&x.services)db=x}catch(e){}
+const save=()=>{try{localStorage.setItem('dombigode',JSON.stringify(db))}catch(e){}};
+const past=(d,h)=>new Date(d+'T'+h)<new Date();
+const busy=(d,h,b)=>db.appts.some(a=>a.d===d&&a.h===h&&a.b===b&&a.st!=='Cancelado');
+let view='c',c={step:1,s:null,b:'Rafa',d:days[0],h:null,pay:'Pix',name:'',tel:''},day=days[0],err='';
+const opts=(list,cur,f)=>list.map(x=>`<option value="${esc(x)}" ${x===cur?'selected':''}>${esc(f?f(x):x)}</option>`).join('');
+
+function client(){
+ const s=db.services[c.s];
+ if(c.step===1)return `<h2>1. Escolha o serviço</h2>${db.services.map((x,i)=>`<button class="item" data-a="serv" data-v="${i}"><span><b>${esc(x.n)}</b><br><span class="mute">${esc(x.d)}</span></span><span class="price">${brl(x.p)}</span></button>`).join('')}`;
+ if(c.step===2)return `<h2>2. Barbeiro e horário</h2><div class="row">${barbers.map(b=>`<button class="${c.b===b?'sel':''}" data-a="barb" data-v="${b}">${b}</button>`).join('')}</div>
+ <h3 style="margin:16px 0 8px">Dia</h3><div class="row">${days.map(d=>`<button class="${c.d===d?'sel':''}" data-a="day" data-v="${d}">${nice(d)}</button>`).join('')}</div>
+ <h3 style="margin:16px 0 8px">Horário</h3><div class="grid">${slots.map(h=>`<button class="${c.h===h?'sel':''}" data-a="hour" data-v="${h}" ${busy(c.d,h,c.b)||past(c.d,h)?'disabled':''}>${h}</button>`).join('')}</div>
+ <button class="main" data-a="next" ${c.h?'':'disabled'}>Ir para o pagamento</button><button data-a="back" style="margin-top:8px;width:100%">Voltar</button>`;
+ if(c.step===3)return `<h2>3. Checkout</h2><div class="box"><h3>${esc(s.n)}</h3>${nice(c.d)} às ${c.h} com ${c.b}<br><span class="price">${brl(s.p)}</span></div>
+ <label>Seu nome<input id="name" value="${esc(c.name)}" autocomplete="off"></label><br><label>WhatsApp<input id="tel" type="tel" value="${esc(c.tel)}" placeholder="(00) 00000-0000"></label>
+ <h3 style="margin:16px 0 8px">Pagamento</h3><div class="row">${['Pix','Cartão','Na barbearia'].map(p=>`<button class="${c.pay===p?'sel':''}" data-a="pay" data-v="${p}">${p}</button>`).join('')}</div>
+ ${c.pay==='Pix'?'<div class="qr">QR PIX<br>SIMULADO</div>':c.pay==='Cartão'?'<p class="box">Simulação: num sistema real, abriria a tela segura do provedor de pagamento. Não pedimos dados de cartão aqui.</p>':'<p class="box">Você paga no dia do atendimento.</p>'}
+ <p role="alert" style="color:var(--gold)">${err}</p><button class="main" data-a="ok">Confirmar agendamento</button><button data-a="back" style="margin-top:8px;width:100%">Voltar</button>`;
+ return `<div class="box" style="margin-top:20px;text-align:center"><h2 style="color:var(--ok);margin-top:0">Horário marcado!</h2>${esc(c.name)}, te esperamos ${nice(c.d)} às ${c.h} com ${c.b}.<br><span class="mute">${esc(s.n)} · ${brl(s.p)} · ${c.pay} (simulado)</span><button class="main" data-a="new">Marcar outro</button></div>`;
+}
+function barber(){
+ const list=db.appts.filter(a=>a.d===day).sort((a,b)=>a.h.localeCompare(b.h));
+ const done=list.filter(a=>a.st==='Feito'),total=done.reduce((t,a)=>t+a.p,0);
+ return `<h2>Painel do barbeiro</h2><label>Dia<select id="bd">${opts([...new Set([...days,...db.appts.map(a=>a.d)])].sort(),day,nice)}</select></label>
+ <div class="stats" style="margin-top:12px"><div class="box">Na agenda<b>${list.filter(a=>a.st==='Marcado').length}</b></div><div class="box">Atendidos<b>${done.length}</b></div><div class="box">Caixa<b>${brl(total)}</b></div></div>
+ <h2>Agenda</h2>${list.length?list.map(a=>{const i=db.appts.indexOf(a);return `<div class="box"><b>${a.h} · ${esc(a.c)}</b><br>${esc(a.s)} com ${a.b} · ${brl(a.p)}<br><span class="mute">${a.pay}${a.tel?' · '+esc(a.tel):''} · <span style="color:${a.st==='Feito'?'var(--ok)':a.st==='Cancelado'?'#ff9b8f':'var(--gold)'}">${a.st}</span></span>${a.st==='Marcado'?`<div class="row" style="margin-top:8px"><button data-a="done" data-v="${i}">Concluir</button><button data-a="cancel" data-v="${i}">Cancelar</button></div>`:''}</div>`}).join(''):'<p class="box">Nenhum horário neste dia. Marque um encaixe abaixo.</p>'}
+ ${done.length?`<h2>Comissão (50%)</h2><div class="box">${barbers.map(b=>`${b}: <b>${brl(done.filter(a=>a.b===b).reduce((t,a)=>t+a.p,0)/2)}</b>`).join('<br>')}</div>`:''}
+ <h2>Encaixe</h2><div class="box"><label>Cliente<input id="wn"></label><label>Serviço<select id="ws">${opts(db.services.map(x=>x.n))}</select></label><label>Barbeiro<select id="wb">${opts(barbers)}</select></label><label>Horário<select id="wh">${opts(slots)}</select></label><p role="alert" style="color:var(--gold)">${err}</p><button class="main" data-a="walk">Adicionar à agenda</button></div>
+ <h2>Preços</h2><div class="box">${db.services.map((s,i)=>`<label>${esc(s.n)} (R$)<input id="pr${i}" data-i="${i}" class="pr" type="number" min="0" value="${s.p}"></label>`).join('')}</div>`;
+}
+function render(){$('#tc').className=view==='c'?'sel':'';$('#tb').className=view==='b'?'sel':'';app.innerHTML=view==='c'?client():barber()}
+$('#tc').onclick=()=>{view='c';err='';render()};$('#tb').onclick=()=>{view='b';err='';render()};
+app.oninput=e=>{if(e.target.id==='name')c.name=e.target.value;if(e.target.id==='tel')c.tel=e.target.value};
+app.onchange=e=>{const t=e.target;if(t.id==='bd'){day=t.value;render()}if(t.classList.contains('pr')&&t.value!==''&&+t.value>=0){db.services[t.dataset.i].p=+t.value;save()}};
+app.onclick=e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;err='';
+ if(a==='serv'){c.s=+v;c.step=2}if(a==='barb'){c.b=v;c.h=null}if(a==='day'){c.d=v;c.h=null}if(a==='hour')c.h=v;if(a==='next')c.step=3;if(a==='back')c.step--;if(a==='pay')c.pay=v;
+ if(a==='ok'){if(!c.name.trim()||c.tel.replace(/\D/g,'').length<10)err='Preencha seu nome e o WhatsApp com DDD.';else if(busy(c.d,c.h,c.b)){c.step=2;c.h=null}else{const s=db.services[c.s];db.appts.push({d:c.d,h:c.h,b:c.b,c:c.name.trim(),tel:c.tel,s:s.n,p:s.p,pay:c.pay,st:'Marcado'});day=c.d;c.step=4;save()}}
+ if(a==='new'){c.step=1;c.h=null}
+ if(a==='done'){db.appts[v].st='Feito';save()}if(a==='cancel'){db.appts[v].st='Cancelado';save()}
+ if(a==='walk'){const n=$('#wn').value.trim(),s=db.services.find(x=>x.n===$('#ws').value),b=$('#wb').value,h=$('#wh').value;
+  if(!n)err='Escreva o nome do cliente.';else if(busy(day,h,b))err=b+' já tem cliente nesse horário.';else{db.appts.push({d:day,h,b,c:n,s:s.n,p:s.p,pay:'Na barbearia',st:'Marcado'});save()}
+  if(err){render();$('#wn').value=n;$('#ws').value=s.n;$('#wb').value=b;$('#wh').value=h;return}}
+ render()};
+render();
+</script>
+</html>
